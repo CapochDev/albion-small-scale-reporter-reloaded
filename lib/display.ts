@@ -4,6 +4,14 @@
 export const WIN_COLOR = "#3FB950";
 export const LOSS_COLOR = "#E5534B";
 export const WINNER_GOLD = "#E3B341";
+// Podium accents for the weekly ranking ladder (gold / silver / bronze).
+export const PODIUM_COLORS = ["#E3B341", "#C4CAD4", "#CD7F32"] as const;
+
+// Win rate as a rounded whole-percent string, e.g. "75%". Guards 0 battles.
+export function formatWinrate(victories: number, battles: number): string {
+  if (battles <= 0) return "0%";
+  return `${Math.round((victories / battles) * 100)}%`;
+}
 
 export function formatFame(fame: number): string {
   return fame.toLocaleString("de-DE");
@@ -23,12 +31,15 @@ export function ratsColor(rats: number): string {
   return LOSS_COLOR;
 }
 
-// Render a stored ISO timestamp (possibly high-precision) as short UTC date+time.
+// Render a stored ISO timestamp (possibly high-precision) as dd/mm/yyyy, HH:mm in
+// UTC. Built manually (not toLocaleString) so server and client produce identical
+// output regardless of runtime locale — otherwise SSR hydration mismatches.
 export function formatBattleDate(iso: string): string {
-  const cleaned = iso.replace(/\.\d+Z$/, "Z");
-  return new Date(cleaned).toLocaleString([], {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "UTC",
-  });
+  const d = new Date(iso.replace(/\.\d+Z$/, "Z"));
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const yyyy = d.getUTCFullYear();
+  const hh = String(d.getUTCHours()).padStart(2, "0");
+  const min = String(d.getUTCMinutes()).padStart(2, "0");
+  return `${dd}/${mm}/${yyyy}, ${hh}:${min}`;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState, type ReactNode, type ComponentProps } from 'react';
+import { Fragment, type ReactNode, type ComponentProps } from 'react';
 import { Card } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
@@ -23,16 +23,23 @@ import {
 	ExternalLinkIcon,
 } from 'lucide-react';
 
-export default function BattleCard({ battle }: { battle: ProcessedBattle }) {
-	const [expanded, setExpanded] = useState(false);
+export default function BattleCard({
+	battle,
+	open,
+	onToggle,
+}: {
+	battle: ProcessedBattle;
+	open: boolean;
+	onToggle: () => void;
+}) {
 	const { id, gilde, vincitore, secondary, ratti, fama, killsTotali } = battle;
 
 	return (
 		<Card className='w-full gap-0 py-0 transition-shadow hover:ring-foreground/20'>
 			<button
 				type='button'
-				onClick={() => setExpanded((p) => !p)}
-				aria-expanded={expanded}
+				onClick={onToggle}
+				aria-expanded={open}
 				className='flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:bg-muted/30'>
 				{/* Matchup */}
 				<div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold'>
@@ -77,47 +84,53 @@ export default function BattleCard({ battle }: { battle: ProcessedBattle }) {
 					</Tooltip>
 					<ChevronDownIcon
 						className={`size-4 text-muted-foreground transition-transform duration-200 ${
-							expanded ? 'rotate-180' : ''
+							open ? 'rotate-180' : ''
 						}`}
 					/>
 				</div>
 			</button>
 
-			{expanded && (
-				<div className='border-t px-4 py-3'>
-					<div className='mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground'>
-						<span className='inline-flex items-center gap-1'>
-							<CalendarIcon className='size-3.5' />
-							{formatBattleDate(battle.data)} UTC
-						</span>
-						<a
-							className='inline-flex items-center gap-1 text-[#0081cf] underline-offset-2 hover:underline'
-							href={`https://europe.albionbb.com/battles/${id}`}
-							target='_blank'
-							rel='noopener noreferrer'>
-							<HashIcon className='size-3.5' />
-							{id}
-							<ExternalLinkIcon className='size-3' />
-						</a>
-						<span className='ml-auto'>
-							<span style={{ color: ratsColor(ratti) }}>{ratti}</span> Rats
-						</span>
-					</div>
+			<div
+				className={`grid transition-[grid-template-rows] duration-300 ease-out ${
+					open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'
+				}`}
+				aria-hidden={!open}>
+				<div className='overflow-hidden'>
+					<div className='border-t px-4 py-3'>
+						<div className='mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground'>
+							<span className='inline-flex items-center gap-1'>
+								<CalendarIcon className='size-3.5' />
+								{formatBattleDate(battle.data)} UTC
+							</span>
+							<a
+								className='inline-flex items-center gap-1 text-[#0081cf] underline-offset-2 hover:underline'
+								href={`https://europe.albionbb.com/battles/${id}`}
+								target='_blank'
+								rel='noopener noreferrer'>
+								<HashIcon className='size-3.5' />
+								{id}
+								<ExternalLinkIcon className='size-3' />
+							</a>
+							<span className='ml-auto'>
+								<span style={{ color: ratsColor(ratti) }}>{ratti}</span> Rats
+							</span>
+						</div>
 
-					<div className='flex flex-col gap-3 sm:flex-row'>
-						{gilde.map((g, i) => (
-							<Fragment key={g.nome}>
-								<GuildCard guild={g} secondaryguilds={secondary.filter((s) => s.ally === g.ally)} />
-								{i < gilde.length - 1 && (
-									<div className='hidden items-center justify-center text-xs font-bold text-muted-foreground sm:flex'>
-										VS
-									</div>
-								)}
-							</Fragment>
-						))}
+						<div className='flex flex-col gap-3 sm:flex-row'>
+							{gilde.map((g, i) => (
+								<Fragment key={g.nome}>
+									<GuildCard guild={g} secondaryguilds={secondary.filter((s) => s.ally === g.ally)} />
+									{i < gilde.length - 1 && (
+										<div className='hidden items-center justify-center text-xs font-bold text-muted-foreground sm:flex'>
+											VS
+										</div>
+									)}
+								</Fragment>
+							))}
+						</div>
 					</div>
 				</div>
-			)}
+			</div>
 		</Card>
 	);
 }

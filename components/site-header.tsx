@@ -4,7 +4,7 @@ import Image from 'next/image';
 
 export default function SiteHeader() {
 	return (
-		<header className='border-b bg-card'>
+		<header className='sticky top-0 z-40 border-b bg-card'>
 			<div className='mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-1'>
 				<Link href='/' className='font-heading font-semibold'>
 					<div className='flex items-center gap-2'>
@@ -17,8 +17,8 @@ export default function SiteHeader() {
 					<Link href='/' className='text-muted-foreground transition-colors hover:text-foreground'>
 						Daily
 					</Link>
-					<Link href='/week' className='text-muted-foreground transition-colors hover:text-foreground'>
-						Weekly
+					<Link href='/weekly-ranking' className='text-muted-foreground transition-colors hover:text-foreground'>
+						Weekly Ranking
 					</Link>
 				</nav>
 			</div>

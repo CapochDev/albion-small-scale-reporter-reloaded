@@ -18,7 +18,7 @@ recharts · `@neondatabase/serverless`.
 ## Project layout
 ```
 lib/            db, queries, types, time-window, Albion fetch, processBattles, report, display
-app/            page.tsx (daily), week/page.tsx (weekly), api/cron/ingest, api/battles/{day,week}
+app/            page.tsx (daily), weekly-ranking/page.tsx (weekly ranking), api/cron/ingest, api/battles/{day,week}
 components/     battle-card, guild-card, day-select, weekly-chart, site-header/footer, ui/*
 schema.sql      battles + ingest_state (cursor) tables
 ```
@@ -56,6 +56,6 @@ within Vercel Hobby's 60s function limit and far under the 1M monthly invocation
 ## How the report is derived
 - **Daily** (`/`, `?day=today|yesterday`): battles whose `start_time` is in that
   day's 19–22 UTC window, richest fights first. `today` shows tonight's battles live.
-- **Weekly** (`/week`): per-guild battle/victory tally over the last 14 days.
+- **Weekly Ranking** (`/weekly-ranking`): per-guild battle/victory tally over the last 14 days, ranked by victories.
 - **Processing** (`lib/processBattles.ts`): guild aggregation, ≥150k fame/death gate,
   alliance merging (`A+B`), dominant-side rejection (>25 players), winner = most kills.

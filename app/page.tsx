@@ -1,5 +1,5 @@
 import DatePicker from "@/components/date-picker";
-import BattleCard from "@/components/battle-card";
+import BattleList from "@/components/battle-list";
 import { getDailyWindowBattlesForDate } from "@/lib/queries";
 import { dateStrLabel, isValidDateStr, todayDateStr } from "@/lib/timeWindow";
 
@@ -31,15 +31,14 @@ export default async function Page({
       </div>
 
       {battles.length === 0 ? (
-        <p className="text-center text-muted-foreground">
+        <p
+          key={date}
+          className="text-center text-muted-foreground duration-300 animate-in fade-in-0"
+        >
           No battles recorded for this window yet.
         </p>
       ) : (
-        <div className="flex flex-col gap-4">
-          {battles.map((b) => (
-            <BattleCard key={b.id} battle={b} />
-          ))}
-        </div>
+        <BattleList key={date} battles={battles} />
       )}
     </main>
   );
