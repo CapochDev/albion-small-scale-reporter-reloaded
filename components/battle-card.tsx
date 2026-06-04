@@ -1,70 +1,115 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode, type ComponentProps } from 'react';
 import { Card } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import GuildCard from './guild-card';
-import { WIN_COLOR, LOSS_COLOR, fameColor, ratsColor, formatFame, formatBattleDate } from '@/lib/display';
+import {
+	WINNER_GOLD,
+	fameColor,
+	ratsColor,
+	formatFame,
+	formatBattleDate,
+} from '@/lib/display';
 import type { ProcessedBattle } from '@/lib/types';
+import {
+	ChevronDownIcon,
+	CrownIcon,
+	FlameIcon,
+	SwordsIcon,
+	CalendarIcon,
+	HashIcon,
+	ExternalLinkIcon,
+} from 'lucide-react';
 
 export default function BattleCard({ battle }: { battle: ProcessedBattle }) {
 	const [expanded, setExpanded] = useState(false);
-	const { id, gilde, vincitore, secondary, ratti, fama } = battle;
+	const { id, gilde, vincitore, secondary, ratti, fama, killsTotali } = battle;
 
 	return (
-		<Card className='w-full'>
-			<div className='flex items-center justify-between gap-3 px-4'>
-				<div className='min-w-0'>
-					<span className='font-semibold'>
-						{gilde.map((g, i) => (
+		<Card className='w-full gap-0 py-0 transition-shadow hover:ring-foreground/20'>
+			<button
+				type='button'
+				onClick={() => setExpanded((p) => !p)}
+				aria-expanded={expanded}
+				className='flex w-full items-center gap-3 px-4 py-3 text-left outline-none focus-visible:bg-muted/30'>
+				{/* Matchup */}
+				<div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold'>
+					{gilde.map((g, i) => {
+						const isWinner = g.nome === vincitore;
+						return (
 							<Fragment key={g.nome}>
-								<span style={{ color: g.nome === vincitore ? WIN_COLOR : LOSS_COLOR }}>{g.nome}</span>
-								{i < gilde.length - 1 && <span className='mx-1 text-muted-foreground'>VS</span>}
+								<span className='inline-flex min-w-0 items-center gap-1.5'>
+									{isWinner && (
+										<span
+											aria-label='Winner'
+											className='inline-flex size-4 shrink-0 items-center justify-center rounded-full shadow-sm [&>svg]:size-2.5'
+											style={{ backgroundColor: WINNER_GOLD, color: '#3a2a00' }}>
+											<CrownIcon />
+										</span>
+									)}
+									<span className='truncate'>{g.nome}</span>
+								</span>
+								{i < gilde.length - 1 && (
+									<span className='rounded-full bg-muted px-1.5 py-0.5 text-[0.625rem] font-bold tracking-wider text-muted-foreground'>
+										VS
+									</span>
+								)}
 							</Fragment>
-						))}
-					</span>
-					<div className='mt-1 flex items-center gap-1.5'>
-						<span>{formatFame(fama)}</span> Fame
-					</div>
+						);
+					})}
 				</div>
-				<Button variant='outline' size='sm' onClick={() => setExpanded((p) => !p)}>
-					{expanded ? '▲ Collapse' : '▼ Expand'}
-				</Button>
-			</div>
+
+				{/* Stat pills */}
+				<div className='flex shrink-0 items-center gap-1.5'>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<StatPill icon={<FlameIcon />} color={fameColor(fama)} value={formatFame(fama)} />
+						</TooltipTrigger>
+						<TooltipContent>Fame</TooltipContent>
+					</Tooltip>
+					<Tooltip>
+						<TooltipTrigger asChild>
+							<StatPill icon={<SwordsIcon />} value={String(killsTotali)} />
+						</TooltipTrigger>
+						<TooltipContent>Kills</TooltipContent>
+					</Tooltip>
+					<ChevronDownIcon
+						className={`size-4 text-muted-foreground transition-transform duration-200 ${
+							expanded ? 'rotate-180' : ''
+						}`}
+					/>
+				</div>
+			</button>
 
 			{expanded && (
-				<div className='border-t px-4 pt-3'>
-					<div className='space-y-1 flex gap-6'>
-						<p>
-							<span className='font-medium'>Battle ID: </span>
-							<a
-								className='text-[#0081cf] underline underline-offset-2'
-								href={`https://eu.albionbattles.com/battles/${id}`}
-								target='_blank'
-								rel='noopener noreferrer'>
-								{id} 🔗
-							</a>
-						</p>
-						<p>
-							<span className='font-medium'>Date (UTC): </span>
-							<span style={{ color: '#0081cf' }}>{formatBattleDate(battle.data)}</span>
-						</p>
-						<p>
-							<span className='font-medium'>Winner: </span>
-							<span style={{ color: WIN_COLOR }}>{vincitore}</span>
-						</p>
-						<p>
-							<span className='font-medium'>Rats: </span>
-							<span style={{ color: ratsColor(ratti) }}>{ratti}</span>
-						</p>
+				<div className='border-t px-4 py-3'>
+					<div className='mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground'>
+						<span className='inline-flex items-center gap-1'>
+							<CalendarIcon className='size-3.5' />
+							{formatBattleDate(battle.data)} UTC
+						</span>
+						<a
+							className='inline-flex items-center gap-1 text-[#0081cf] underline-offset-2 hover:underline'
+							href={`https://europe.albionbb.com/battles/${id}`}
+							target='_blank'
+							rel='noopener noreferrer'>
+							<HashIcon className='size-3.5' />
+							{id}
+							<ExternalLinkIcon className='size-3' />
+						</a>
+						<span className='ml-auto'>
+							<span style={{ color: ratsColor(ratti) }}>{ratti}</span> Rats
+						</span>
 					</div>
 
-					<div className='mt-3 flex flex-col gap-3 sm:flex-row'>
+					<div className='flex flex-col gap-3 sm:flex-row'>
 						{gilde.map((g, i) => (
 							<Fragment key={g.nome}>
 								<GuildCard guild={g} secondaryguilds={secondary.filter((s) => s.ally === g.ally)} />
 								{i < gilde.length - 1 && (
-									<div className='hidden items-center justify-center font-bold text-muted-foreground sm:flex'>
+									<div className='hidden items-center justify-center text-xs font-bold text-muted-foreground sm:flex'>
 										VS
 									</div>
 								)}
@@ -74,5 +119,26 @@ export default function BattleCard({ battle }: { battle: ProcessedBattle }) {
 				</div>
 			)}
 		</Card>
+	);
+}
+
+function StatPill({
+	icon,
+	value,
+	color,
+	className,
+	...props
+}: ComponentProps<'span'> & { icon: ReactNode; value: string; color?: string }) {
+	return (
+		<span
+			{...props}
+			className={cn(
+				'inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-[0.6875rem] font-medium tabular-nums [&>svg]:size-3 [&>svg]:shrink-0',
+				className,
+			)}
+			style={color ? { color } : undefined}>
+			{icon}
+			{value}
+		</span>
 	);
 }

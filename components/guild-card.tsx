@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { ShieldPlusIcon } from "lucide-react";
 import type { GuildEntry, SecondaryGuild } from "@/lib/types";
 
 export default function GuildCard({
@@ -21,7 +22,10 @@ export default function GuildCard({
       </div>
       {secondaryguilds.length > 0 && (
         <div className="mt-2">
-          <p className="font-medium text-foreground">🪖 Secondary guilds</p>
+          <p className="flex items-center gap-1 font-medium text-foreground">
+            <ShieldPlusIcon className="size-3.5" />
+            Secondary guilds
+          </p>
           <ul className="ml-4 list-disc text-muted-foreground">
             {secondaryguilds.map((g, i) => (
               <li key={i}>

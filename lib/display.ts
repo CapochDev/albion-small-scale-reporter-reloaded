@@ -1,8 +1,9 @@
 // Game-specific accent colors and formatting shared by the UI.
 // These are Albion brand/game colors (not theme tokens), so they're literal hex.
 
-export const WIN_COLOR = "#06D229";
-export const LOSS_COLOR = "#E31F1F";
+export const WIN_COLOR = "#3FB950";
+export const LOSS_COLOR = "#E5534B";
+export const WINNER_GOLD = "#E3B341";
 
 export function formatFame(fame: number): string {
   return fame.toLocaleString("de-DE");
