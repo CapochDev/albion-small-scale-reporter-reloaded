@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ASSR — Albion Small Scale Reporter (Next.js)
 
-## Getting Started
+Single Next.js app (UI + data pipeline) reporting the most relevant "small scale"
+Albion Online battles in the daily **19:00–22:00 UTC** prime-time window. Replaces
+the old two-repo Express backend + Vite frontend.
 
-First, run the development server:
+- **Frontend**: App Router Server Components read Neon Postgres directly (no internal API, no CORS).
+- **Ingest**: `GET /api/cron/ingest` — incremental, idempotent. Pages recent Albion
+  battles, keeps in-window 25–60 player fights, processes and upserts them.
+- **Scheduling**: an external scheduler (cron-job.org) hits the ingest route every
+  30 min. Vercel's native cron is daily-only on the free plan, so it isn't used.
+- **DB**: Neon (serverless driver). Reports are queries over a single `battles` table.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Stack
+Next.js 16 (App Router) · React 19 · TypeScript · Tailwind v4 · shadcn/ui ·
+recharts · `@neondatabase/serverless`.
+
+## Project layout
+```
+lib/            db, queries, types, time-window, Albion fetch, processBattles, report, display
+app/            page.tsx (daily), week/page.tsx (weekly), api/cron/ingest, api/battles/{day,week}
+components/     battle-card, guild-card, day-select, weekly-chart, site-header/footer, ui/*
+schema.sql      battles + ingest_state (cursor) tables
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Local setup
+1. **Database** — run `schema.sql` against your Neon DB (Neon SQL Editor, or
+   `psql "$DATABASE_URL" -f schema.sql`). Creates `battles` and `ingest_state`.
+2. **Env** — copy `.env.example` to `.env.local` and fill in:
+   - `DATABASE_URL` — Neon **pooled** connection string (`...-pooler...sslmode=require`)
+   - `CRON_SECRET` — long random string (`node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"`)
+3. **Run** — `npm install` then `npm run dev` → http://localhost:3000
+4. **Trigger ingest manually**:
+   ```bash
+   curl -H "Authorization: Bearer <CRON_SECRET>" http://localhost:3000/api/cron/ingest
+   ```
+   First run (empty cursor) pages up to `MAX_OFFSET` (~4000); later runs are shallow.
+   It only stores battles inside an evening window, so outside 19–22 UTC you'll see
+   `qualifying: 0` — expected.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deploy (Vercel free plan)
+1. Push to GitHub, import into Vercel.
+2. Set env vars (Production + Preview): `DATABASE_URL`, `CRON_SECRET`.
+3. Deploy. Hit `https://<app>.vercel.app/api/cron/ingest` once with the Bearer
+   header to confirm it works in prod.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scheduling (cron-job.org)
+Create a job:
+- **URL**: `https://<app>.vercel.app/api/cron/ingest`
+- **Schedule**: every 30 minutes
+- **Header**: `Authorization: Bearer <CRON_SECRET>`
 
-## Learn More
+Each run is small (~1–2s, a few pages) thanks to the `ingest_state` cursor, well
+within Vercel Hobby's 60s function limit and far under the 1M monthly invocations.
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## How the report is derived
+- **Daily** (`/`, `?day=today|yesterday`): battles whose `start_time` is in that
+  day's 19–22 UTC window, richest fights first. `today` shows tonight's battles live.
+- **Weekly** (`/week`): per-guild battle/victory tally over the last 14 days.
+- **Processing** (`lib/processBattles.ts`): guild aggregation, ≥150k fame/death gate,
+  alliance merging (`A+B`), dominant-side rejection (>25 players), winner = most kills.
