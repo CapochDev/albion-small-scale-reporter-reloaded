@@ -4,6 +4,7 @@ import {
   PAGE_LIMIT,
   MIN_PLAYERS,
   MAX_PLAYERS,
+  THROTTLE_MS,
 } from "@/lib/albion";
 import { processBattle } from "@/lib/processBattles";
 import { isInAnyEveningWindow } from "@/lib/timeWindow";
@@ -14,7 +15,6 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60; // Vercel Hobby ceiling; a run budgets ~16-20s.
 
-const THROTTLE_MS = 200;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Incremental, idempotent ingest. Pages recent battles from offset 0, keeps only
