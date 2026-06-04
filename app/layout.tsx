@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import SiteHeader from "@/components/site-header";
 import SiteFooter from "@/components/site-footer";
+import { GoogleTagManager } from "@next/third-parties/google";
 
 const raleway = Raleway({subsets:['latin'],variable:'--font-sans'});
 
@@ -34,6 +35,7 @@ export default function RootLayout({
       lang="en"
       className={cn("dark", "h-full", "antialiased", geistSans.variable, geistMono.variable, "font-sans", raleway.variable)}
     >
+      <GoogleTagManager gtmId="GTM-NGT8CJW3" />
       <body className="min-h-full flex flex-col">
         <TooltipProvider>
           <SiteHeader />
