@@ -36,9 +36,8 @@ export default function BattleCard({ battle }: { battle: ProcessedBattle }) {
               </Fragment>
             ))}
           </span>
-          <div className="mt-1 flex items-center gap-1.5 font-heading text-sm font-semibold">
-            <span aria-hidden>🔥</span>
-            <span style={{ color: fameColor(fama) }}>{formatFame(fama)}</span>
+          <div className="mt-1 flex items-center gap-1.5">
+            <span>{formatFame(fama)}</span> Fame
           </div>
         </div>
         <Button

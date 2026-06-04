@@ -1,6 +1,6 @@
 import { sql } from "./db";
 import type { ProcessedBattle, WeeklyReport } from "./types";
-import { dayWindowRange } from "./timeWindow";
+import { dayWindowRange, dayWindowRangeForDate } from "./timeWindow";
 import { generaReportGilde } from "./report";
 
 // Ingest cursor: newest battle id the job has scanned (not just stored). Used as
@@ -43,17 +43,33 @@ export async function upsertBattles(
   return items.length;
 }
 
-// Battles inside a given day's evening window, richest fights first.
-export async function getDailyWindowBattles(
-  dayOffset: number
+// Battles inside an [start, end] window, richest fights first.
+async function battlesInRange(
+  start: string,
+  end: string
 ): Promise<ProcessedBattle[]> {
-  const { start, end } = dayWindowRange(dayOffset);
   const rows = (await sql`
     SELECT data FROM battles
     WHERE start_time >= ${start} AND start_time <= ${end}
     ORDER BY (data->>'fama')::numeric DESC
   `) as { data: ProcessedBattle }[];
   return rows.map((r) => r.data);
+}
+
+// Battles inside a given day's evening window (dayOffset 0 = today, 1 = yesterday).
+export async function getDailyWindowBattles(
+  dayOffset: number
+): Promise<ProcessedBattle[]> {
+  const { start, end } = dayWindowRange(dayOffset);
+  return battlesInRange(start, end);
+}
+
+// Battles inside the evening window of an absolute UTC date (`YYYY-MM-DD`).
+export async function getDailyWindowBattlesForDate(
+  date: string
+): Promise<ProcessedBattle[]> {
+  const { start, end } = dayWindowRangeForDate(date);
+  return battlesInRange(start, end);
 }
 
 // Aggregated guild report over the last 14 days of stored battles.

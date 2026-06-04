@@ -1,20 +1,24 @@
-import DaySelect from "@/components/day-select";
+import DatePicker from "@/components/date-picker";
 import BattleCard from "@/components/battle-card";
-import { getDailyWindowBattles } from "@/lib/queries";
-import { dayWindowLabel } from "@/lib/timeWindow";
+import { getDailyWindowBattlesForDate } from "@/lib/queries";
+import { dateStrLabel, isValidDateStr, todayDateStr } from "@/lib/timeWindow";
 
 export const dynamic = "force-dynamic";
 
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ day?: string }>;
+  searchParams: Promise<{ date?: string }>;
 }) {
-  const { day: dayParam } = await searchParams;
-  const day = dayParam === "yesterday" ? "yesterday" : "today";
-  const dayOffset = day === "today" ? 0 : 1;
-  const battles = await getDailyWindowBattles(dayOffset);
-  const label = dayWindowLabel(dayOffset);
+  const { date: dateParam } = await searchParams;
+  const today = todayDateStr();
+  // Use the param only if it's a real date no later than today; else default to today.
+  const date =
+    dateParam && isValidDateStr(dateParam) && dateParam <= today
+      ? dateParam
+      : today;
+  const battles = await getDailyWindowBattlesForDate(date);
+  const label = dateStrLabel(date);
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
@@ -23,7 +27,7 @@ export default async function Page({
           {label} 19:00-22:00 UTC
         </p>
         <h1 className="font-heading text-2xl font-bold">Daily ASSR battles</h1>
-        <DaySelect value={day} />
+        <DatePicker value={date} label={label} maxDate={today} />
       </div>
 
       {battles.length === 0 ? (
