@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import logo from '@/assets/images/no_meta_logo.png';
 import Image from 'next/image';
+import NavLinks from './nav-links';
 
 export default function SiteHeader() {
 	return (
@@ -13,14 +14,7 @@ export default function SiteHeader() {
             <span className='hidden sm:inline'>Albion Small Scale Reporter</span>
 					</div>
 				</Link>
-				<nav className='flex items-center gap-4 text-sm'>
-					<Link href='/' className='text-muted-foreground transition-colors hover:text-foreground'>
-						Daily
-					</Link>
-					<Link href='/weekly-ranking' className='text-muted-foreground transition-colors hover:text-foreground'>
-						Weekly Ranking
-					</Link>
-				</nav>
+				<NavLinks />
 			</div>
 		</header>
 	);
