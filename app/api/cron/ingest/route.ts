@@ -16,7 +16,7 @@ import {
   getIngestCursor,
   setIngestCursor,
   upsertBattles,
-  upsertKills,
+  upsertKillPlayers,
   markBattleEnriched,
   getUnenrichedBattleIds,
 } from "@/lib/queries";
@@ -86,18 +86,19 @@ export async function GET(request: Request) {
   if (maxIdAfter > sinceId) await setIngestCursor(maxIdAfter);
 
   // --- Kill enrichment ------------------------------------------------------
-  // Gather per-kill detail (killer/victim item power, killer main-hand) for the
-  // battles stored above, then backfill any earlier ones still missing it. Done
-  // inline so it runs as close to battle time as possible (best /kills coverage),
-  // but bounded by a wall-clock deadline so we never overrun maxDuration; the
-  // remainder is retried next run via the unenriched-battle backfill.
+  // Gather per-player kill detail (each event's Participants ∪ GroupMembers with
+  // guild, item power, main-hand type) for the battles stored above, then backfill
+  // any earlier ones still missing it. Done inline so it runs as close to battle
+  // time as possible (best /kills coverage), but bounded by a wall-clock deadline
+  // so we never overrun maxDuration; the remainder is retried next run via the
+  // unenriched-battle backfill.
   let battlesEnriched = 0;
-  let killsUpserted = 0;
+  let playersUpserted = 0;
   const outOfTime = () => Date.now() - startedAt > ENRICH_DEADLINE_MS;
 
   const enrichOne = async (raw: AlbionApiBattle) => {
-    const kills = await enrichBattleKills(raw);
-    killsUpserted += await upsertKills(kills);
+    const players = await enrichBattleKills(raw);
+    playersUpserted += await upsertKillPlayers(players);
     await markBattleEnriched(BigInt(raw.id));
     battlesEnriched++;
   };
@@ -130,7 +131,7 @@ export async function GET(request: Request) {
     scanned,
     qualifying: rows.length,
     battlesEnriched,
-    killsUpserted,
+    playersUpserted,
     enrichTruncated: outOfTime(),
     maxIdBefore: sinceId.toString(),
     maxIdAfter: maxIdAfter.toString(),

@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import BattleCard from './battle-card';
-import type { ProcessedBattle } from '@/lib/types';
+import type { BattleWithPlayers } from '@/lib/types';
 
 // Accordion: only one battle card is expanded at a time.
-export default function BattleList({ battles }: { battles: ProcessedBattle[] }) {
+export default function BattleList({ battles }: { battles: BattleWithPlayers[] }) {
 	const [openId, setOpenId] = useState<number | null>(null);
 
 	return (

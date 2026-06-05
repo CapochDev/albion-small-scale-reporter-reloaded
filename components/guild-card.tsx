@@ -1,14 +1,32 @@
 import { Badge } from "@/components/ui/badge";
-import { ShieldPlusIcon } from "lucide-react";
-import type { GuildEntry, SecondaryGuild } from "@/lib/types";
+import { ShieldPlusIcon, SwordIcon } from "lucide-react";
+import type { GuildEntry, PlayerWeapon, SecondaryGuild } from "@/lib/types";
+
+// Albion's item-render CDN. `type` is e.g. "T7_2H_DAGGERPAIR@2".
+function weaponIconUrl(type: string): string {
+  return `https://render.albiononline.com/v1/item/${type}.png?size=64`;
+}
 
 export default function GuildCard({
   guild,
   secondaryguilds,
+  players = [],
 }: {
   guild: GuildEntry;
   secondaryguilds: SecondaryGuild[];
+  players?: PlayerWeapon[];
 }) {
+  // One icon per player; drop any player with no recorded weapon.
+  const armedPlayers = players.filter((p) => p.mainHandType);
+
+  // Average over players whose item power is actually known (group-only members
+  // are reported with IP 0, so we exclude those rather than skew the average).
+  const knownIps = players
+    .map((p) => p.avgIp)
+    .filter((ip): ip is number => !!ip && ip > 0);
+  const avgIp = knownIps.length
+    ? Math.round(knownIps.reduce((sum, ip) => sum + ip, 0) / knownIps.length)
+    : null;
   return (
     <div className="flex-1 rounded-md bg-muted/40 p-3 ring-1 ring-foreground/5">
       <h3 className="flex flex-wrap items-center gap-2 font-heading text-sm font-semibold">
@@ -19,6 +37,7 @@ export default function GuildCard({
         <p>👥 Players: {guild.players}</p>
         <p>⚔️ Kills: {guild.kills}</p>
         <p>💀 Deaths: {guild.deaths}</p>
+        {avgIp !== null && <p>🛡️ Avg IP: {avgIp}</p>}
       </div>
       {secondaryguilds.length > 0 && (
         <div className="mt-2">
@@ -33,6 +52,29 @@ export default function GuildCard({
               </li>
             ))}
           </ul>
+        </div>
+      )}
+      {armedPlayers.length > 0 && (
+        <div className="mt-2 border-t border-foreground/10 pt-2">
+          <p className="flex items-center gap-1 font-medium text-foreground">
+            <SwordIcon className="size-3.5" />
+            Weapons
+          </p>
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {armedPlayers.map((p) => (
+              // eslint-disable-next-line @next/next/no-img-element -- many small CDN icons; next/image optimizer adds cost with no benefit here
+              <img
+                key={p.playerId}
+                src={weaponIconUrl(p.mainHandType as string)}
+                alt={p.mainHandType as string}
+                title={`${p.name}${
+                  p.avgIp ? ` · ${Math.round(p.avgIp)} IP` : ""
+                }`}
+                loading="lazy"
+                className="size-9 rounded bg-background/60 ring-1 ring-foreground/10"
+              />
+            ))}
+          </div>
         </div>
       )}
     </div>

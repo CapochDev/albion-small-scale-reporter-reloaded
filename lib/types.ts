@@ -83,44 +83,48 @@ export interface BattleRow {
 
 // --- Kill enrichment (from /players/<id>/kills and /deaths) ---
 
-// One equipment slot as returned by the Albion API. We store the killer's
-// MainHand verbatim, so we keep the whole object rather than narrowing it.
-export interface AlbionEquipmentItem {
-  Type: string;
-  Count: number;
-  Quality: number;
-  ActiveSpells: unknown[];
-  PassiveSpells: unknown[];
-  LegendarySoul: unknown;
+// A player inside a kill event's Participants / GroupMembers list. We read only
+// the fields below; both lists share this shape.
+export interface AlbionEventPlayer {
+  Id: string;
+  Name: string;
+  GuildName: string;
+  AverageItemPower: number;
+  Equipment: { MainHand: { Type: string } | null };
 }
 
-// A kill event. /kills and /deaths return arrays of these; we read only the
-// fields below, but the same shape is shared by both endpoints.
+// A kill event. /kills and /deaths return arrays of these; the same shape is
+// shared by both endpoints. Participants are the players credited on the kill;
+// GroupMembers are the killer's whole party (its entries may report IP 0).
 export interface AlbionKillEvent {
   EventId: number;
   BattleId: number;
-  Killer: {
-    Id: string;
-    Name: string;
-    AverageItemPower: number;
-    Equipment: { MainHand: AlbionEquipmentItem | null };
-  };
-  Victim: {
-    Id: string;
-    Name: string;
-    AverageItemPower: number;
-  };
+  Participants: AlbionEventPlayer[];
+  GroupMembers: AlbionEventPlayer[];
 }
 
-// The subset of a kill event we persist (one row of the `kills` table).
-export interface KillRow {
+// One persisted row of `kill_players`: a single player within one kill event.
+export interface KillPlayerRow {
   eventId: bigint;
   battleId: bigint;
-  killerId: string;
-  killerName: string;
-  killerAvgIp: number;
-  killerMainHand: AlbionEquipmentItem | null;
-  victimId: string;
-  victimName: string;
-  victimAvgIp: number;
+  playerId: string;
+  playerName: string;
+  guildName: string;
+  avgIp: number;
+  mainHandType: string | null; // Equipment.MainHand.Type (null if unarmed)
+}
+
+// One player deduped across a battle (their highest-item-power appearance),
+// joined onto each battle by the daily query; `guild` maps it to a guild box.
+export interface PlayerWeapon {
+  playerId: string;
+  name: string;
+  guild: string | null;
+  avgIp: number | null;
+  mainHandType: string | null;
+}
+
+// A processed battle with its per-player weapon detail attached (UI shape).
+export interface BattleWithPlayers extends ProcessedBattle {
+  players: PlayerWeapon[];
 }

@@ -21,25 +21,27 @@ CREATE INDEX IF NOT EXISTS idx_battles_start ON battles (start_time);
 CREATE INDEX IF NOT EXISTS idx_battles_unenriched
   ON battles (start_time) WHERE enriched_at IS NULL;
 
--- One row per kill event inside a stored battle. The Albion API has no
--- "all kills for battle X" endpoint, so these are gathered per player from
--- /players/<id>/kills (killer side) UNION /players/<id>/deaths (victim side),
--- filtered to this battle and de-duplicated by event_id (the primary key, which
--- also makes re-ingest idempotent). Each row keeps just the fields the report
--- needs: killer/victim average item power and the killer's main-hand weapon.
-CREATE TABLE IF NOT EXISTS kills (
-  event_id        BIGINT PRIMARY KEY,
-  battle_id       BIGINT NOT NULL REFERENCES battles (id) ON DELETE CASCADE,
-  killer_id       TEXT,
-  killer_name     TEXT,
-  killer_avg_ip   REAL,
-  killer_mainhand JSONB,        -- full Equipment.MainHand object (NULL if unarmed)
-  victim_id       TEXT,
-  victim_name     TEXT,
-  victim_avg_ip   REAL
+-- One row per player per kill event inside a stored battle. The Albion API has
+-- no "all kills for battle X" endpoint, so kill events are gathered per player
+-- from /players/<id>/kills UNION /players/<id>/deaths, filtered to this battle
+-- and de-duplicated by event_id. For each event we record every player in its
+-- Participants ∪ GroupMembers (deduped per event by the composite primary key),
+-- keeping just the fields the weapons display needs: the player's guild, average
+-- item power, and main-hand weapon type.
+DROP TABLE IF EXISTS kills;
+
+CREATE TABLE IF NOT EXISTS kill_players (
+  event_id      BIGINT NOT NULL,
+  battle_id     BIGINT NOT NULL REFERENCES battles (id) ON DELETE CASCADE,
+  player_id     TEXT   NOT NULL,
+  player_name   TEXT,
+  guild_name    TEXT,                 -- maps a player to its guild box in the report
+  avg_ip        REAL,
+  mainhand_type TEXT,                 -- Equipment.MainHand.Type (NULL if unarmed)
+  PRIMARY KEY (event_id, player_id)   -- one row per player per event
 );
 
-CREATE INDEX IF NOT EXISTS idx_kills_battle ON kills (battle_id);
+CREATE INDEX IF NOT EXISTS idx_kill_players_battle ON kill_players (battle_id);
 
 -- Single-row ingest cursor: the newest battle id the ingest job has scanned.
 -- Lets each run page only through battles newer than the last run (stays shallow

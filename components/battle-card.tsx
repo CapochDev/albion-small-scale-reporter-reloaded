@@ -12,7 +12,7 @@ import {
 	formatFame,
 	formatBattleDate,
 } from '@/lib/display';
-import type { ProcessedBattle } from '@/lib/types';
+import type { BattleWithPlayers } from '@/lib/types';
 import {
 	ChevronDownIcon,
 	CrownIcon,
@@ -28,11 +28,11 @@ export default function BattleCard({
 	open,
 	onToggle,
 }: {
-	battle: ProcessedBattle;
+	battle: BattleWithPlayers;
 	open: boolean;
 	onToggle: () => void;
 }) {
-	const { id, gilde, vincitore, secondary, ratti, fama, killsTotali } = battle;
+	const { id, gilde, vincitore, secondary, ratti, fama, killsTotali, players } = battle;
 
 	return (
 		<Card className='w-full gap-0 py-0 transition-shadow hover:ring-foreground/20'>
@@ -117,16 +117,28 @@ export default function BattleCard({
 						</div>
 
 						<div className='flex flex-col gap-3 sm:flex-row'>
-							{gilde.map((g, i) => (
+							{gilde.map((g, i) => {
+								// A box's nome is one guild, or several merged with '+'. A player
+								// belongs here when their guild is one of those names.
+								const guildNames = new Set(g.nome.split('+'));
+								const boxPlayers = players.filter(
+									(p) => p.guild && guildNames.has(p.guild),
+								);
+								return (
 								<Fragment key={g.nome}>
-									<GuildCard guild={g} secondaryguilds={secondary.filter((s) => s.ally === g.ally)} />
+									<GuildCard
+										guild={g}
+										secondaryguilds={secondary.filter((s) => s.ally === g.ally)}
+										players={boxPlayers}
+									/>
 									{i < gilde.length - 1 && (
 										<div className='hidden items-center justify-center text-xs font-bold text-muted-foreground sm:flex'>
 											VS
 										</div>
 									)}
 								</Fragment>
-							))}
+								);
+							})}
 						</div>
 					</div>
 				</div>
