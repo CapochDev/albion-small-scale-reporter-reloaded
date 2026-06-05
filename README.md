@@ -19,7 +19,7 @@ recharts · `@neondatabase/serverless`.
 ```
 lib/            db, queries, types, time-window, Albion fetch, processBattles, report, display
 app/            page.tsx (daily), weekly-ranking/page.tsx (weekly ranking), api/cron/ingest, api/battles/{day,week}
-components/     battle-card, guild-card, day-select, weekly-chart, site-header/footer, ui/*
+components/     battle-card, battle-list, guild-card, date-picker, weekly-ladder, nav-links, site-header/footer, ui/*
 schema.sql      battles + ingest_state (cursor) tables
 ```
 
@@ -59,3 +59,19 @@ within Vercel Hobby's 60s function limit and far under the 1M monthly invocation
 - **Weekly Ranking** (`/weekly-ranking`): per-guild battle/victory tally over the last 14 days, ranked by victories.
 - **Processing** (`lib/processBattles.ts`): guild aggregation, ≥150k fame/death gate,
   alliance merging (`A+B`), dominant-side rejection (>25 players), winner = most kills.
+
+## Credits
+
+This project is a reworked, single-app Next.js rewrite of the original **ASSR**
+(Albion Small Scale Reporter) created by **[Pierbit](https://github.com/Pierbit)**.
+The concept, battle-filtering logic, and report format originate from their work:
+
+- **[Pierbit/ASSR](https://github.com/Pierbit/ASSR)** — the original backend
+  (Node.js · Express · PostgreSQL), proxying the Albion Online API and producing
+  the small-scale battle reports.
+- **[Pierbit/ASSR_web](https://github.com/Pierbit/ASSR_web)** — the original
+  frontend (React · Vite).
+
+This "reloaded" version consolidates that two-repo backend + frontend into one
+Next.js App Router app. All credit for the original idea and implementation goes
+to Pierbit.
