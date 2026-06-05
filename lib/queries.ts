@@ -1,5 +1,5 @@
 import { sql } from "./db";
-import type { ProcessedBattle, WeeklyReport } from "./types";
+import type { KillRow, ProcessedBattle, WeeklyReport } from "./types";
 import { dayWindowRange, dayWindowRangeForDate } from "./timeWindow";
 import { generaReportGilde } from "./report";
 
@@ -41,6 +41,53 @@ export async function upsertBattles(
     )
   );
   return items.length;
+}
+
+// Idempotent batch insert of a battle's kill events. event_id is the PK, so
+// re-runs and the kill/death union's overlaps collapse harmlessly. MainHand is
+// stored as JSONB (NULL when the killer was unarmed).
+export async function upsertKills(rows: KillRow[]): Promise<number> {
+  if (rows.length === 0) return 0;
+  await sql.transaction(
+    rows.map(
+      (k) => sql`
+        INSERT INTO kills (
+          event_id, battle_id,
+          killer_id, killer_name, killer_avg_ip, killer_mainhand,
+          victim_id, victim_name, victim_avg_ip
+        )
+        VALUES (
+          ${k.eventId.toString()}::bigint,
+          ${k.battleId.toString()}::bigint,
+          ${k.killerId}, ${k.killerName}, ${k.killerAvgIp},
+          ${k.killerMainHand ? JSON.stringify(k.killerMainHand) : null}::jsonb,
+          ${k.victimId}, ${k.victimName}, ${k.victimAvgIp}
+        )
+        ON CONFLICT (event_id) DO NOTHING
+      `
+    )
+  );
+  return rows.length;
+}
+
+// Mark a battle as kill-enriched so later runs skip it.
+export async function markBattleEnriched(id: bigint): Promise<void> {
+  await sql`
+    UPDATE battles SET enriched_at = NOW() WHERE id = ${id.toString()}::bigint
+  `;
+}
+
+// Ids of recently stored battles whose kills haven't been gathered yet, newest
+// first. Bounded to the last 3 days: older battles' players have long since
+// scrolled past their last-10 kills/deaths, so backfilling them is futile.
+export async function getUnenrichedBattleIds(limit: number): Promise<bigint[]> {
+  const rows = (await sql`
+    SELECT id::text AS v FROM battles
+    WHERE enriched_at IS NULL AND start_time >= NOW() - INTERVAL '3 days'
+    ORDER BY start_time DESC
+    LIMIT ${limit}
+  `) as { v: string }[];
+  return rows.map((r) => BigInt(r.v));
 }
 
 // Battles inside an [start, end] window, richest fights first.

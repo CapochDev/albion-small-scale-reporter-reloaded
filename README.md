@@ -6,7 +6,8 @@ the old two-repo Express backend + Vite frontend.
 
 - **Frontend**: App Router Server Components read Neon Postgres directly (no internal API, no CORS).
 - **Ingest**: `GET /api/cron/ingest` — incremental, idempotent. Pages recent Albion
-  battles, keeps in-window 25–60 player fights, processes and upserts them.
+  battles, keeps in-window 25–60 player fights, processes and upserts them, then
+  enriches each with per-kill detail (killer/victim item power, killer main-hand).
 - **Scheduling**: an external scheduler (cron-job.org) hits the ingest route every
   30 min. Vercel's native cron is daily-only on the free plan, so it isn't used.
 - **DB**: Neon (serverless driver). Reports are queries over a single `battles` table.
@@ -17,10 +18,10 @@ recharts · `@neondatabase/serverless`.
 
 ## Project layout
 ```
-lib/            db, queries, types, time-window, Albion fetch, processBattles, report, display
+lib/            db, queries, types, time-window, Albion fetch, processBattles, enrich (per-kill), report, display
 app/            page.tsx (daily), weekly-ranking/page.tsx (weekly ranking), api/cron/ingest, api/battles/{day,week}
 components/     battle-card, battle-list, guild-card, date-picker, weekly-ladder, nav-links, site-header/footer, ui/*
-schema.sql      battles + ingest_state (cursor) tables
+schema.sql      battles (+ enriched_at) + kills (per-kill detail) + ingest_state (cursor) tables
 ```
 
 ## Local setup
@@ -59,6 +60,15 @@ within Vercel Hobby's 60s function limit and far under the 1M monthly invocation
 - **Weekly Ranking** (`/weekly-ranking`): per-guild battle/victory tally over the last 14 days, ranked by victories.
 - **Processing** (`lib/processBattles.ts`): guild aggregation, ≥150k fame/death gate,
   alliance merging (`A+B`), dominant-side rejection (>25 players), winner = most kills.
+- **Kill enrichment** (`lib/enrich.ts`): the Albion API has no "all kills for battle
+  X" endpoint, so each stored battle's kills are gathered per player —
+  `/players/<id>/kills` (killer side) **unioned with** `/players/<id>/deaths`
+  (victim side), filtered to the battle and de-duped by `EventId`. The `/deaths`
+  side recovers kills an active killer's last-10 `/kills` has already pushed out
+  (≈65% → ≈100% coverage in testing). Per kill we store the killer's average item
+  power, the killer's main-hand object, and the victim's average item power in the
+  `kills` table. Enrichment runs inline in ingest under a wall-clock budget;
+  battles it can't reach are retried next run (`enriched_at` cursor on `battles`).
 
 ## Credits
 

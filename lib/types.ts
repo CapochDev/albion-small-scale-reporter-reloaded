@@ -2,6 +2,8 @@
 
 // --- Raw Albion API shapes (only the fields we read) ---
 export interface AlbionApiPlayer {
+  id: string;
+  name: string;
   guildName: string | null;
   allianceName: string | null;
   kills: number;
@@ -77,4 +79,48 @@ export interface BattleRow {
   id: string; // BIGINT -> string from the driver
   start_time: string;
   data: ProcessedBattle; // JSONB auto-parsed
+}
+
+// --- Kill enrichment (from /players/<id>/kills and /deaths) ---
+
+// One equipment slot as returned by the Albion API. We store the killer's
+// MainHand verbatim, so we keep the whole object rather than narrowing it.
+export interface AlbionEquipmentItem {
+  Type: string;
+  Count: number;
+  Quality: number;
+  ActiveSpells: unknown[];
+  PassiveSpells: unknown[];
+  LegendarySoul: unknown;
+}
+
+// A kill event. /kills and /deaths return arrays of these; we read only the
+// fields below, but the same shape is shared by both endpoints.
+export interface AlbionKillEvent {
+  EventId: number;
+  BattleId: number;
+  Killer: {
+    Id: string;
+    Name: string;
+    AverageItemPower: number;
+    Equipment: { MainHand: AlbionEquipmentItem | null };
+  };
+  Victim: {
+    Id: string;
+    Name: string;
+    AverageItemPower: number;
+  };
+}
+
+// The subset of a kill event we persist (one row of the `kills` table).
+export interface KillRow {
+  eventId: bigint;
+  battleId: bigint;
+  killerId: string;
+  killerName: string;
+  killerAvgIp: number;
+  killerMainHand: AlbionEquipmentItem | null;
+  victimId: string;
+  victimName: string;
+  victimAvgIp: number;
 }
