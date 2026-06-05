@@ -116,8 +116,11 @@ export default function BattleCard({
 							</span>
 						</div>
 
-						<div className='flex flex-col gap-3 sm:flex-row'>
-							{gilde.map((g, i) => {
+						{/* On sm+ this is a 2-row grid (info row / weapons row); each card
+						    spans both rows as a subgrid, so the per-card info sections share
+						    one row height and the Weapons headers line up across cards. */}
+						<div className='flex flex-col gap-3 sm:grid sm:grid-flow-col sm:auto-cols-fr sm:grid-rows-[auto_auto]'>
+							{gilde.map((g) => {
 								// A box's nome is one guild, or several merged with '+'. A player
 								// belongs here when their guild is one of those names.
 								const guildNames = new Set(g.nome.split('+'));
@@ -125,18 +128,12 @@ export default function BattleCard({
 									(p) => p.guild && guildNames.has(p.guild),
 								);
 								return (
-								<Fragment key={g.nome}>
 									<GuildCard
+										key={g.nome}
 										guild={g}
 										secondaryguilds={secondary.filter((s) => s.ally === g.ally)}
 										players={boxPlayers}
 									/>
-									{i < gilde.length - 1 && (
-										<div className='hidden items-center justify-center text-xs font-bold text-muted-foreground sm:flex'>
-											VS
-										</div>
-									)}
-								</Fragment>
 								);
 							})}
 						</div>
