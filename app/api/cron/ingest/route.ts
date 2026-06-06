@@ -9,6 +9,7 @@ import {
   ENRICH_DEADLINE_MS,
   ENRICH_BACKFILL_LIMIT,
 } from "@/lib/albion";
+import { after } from "next/server";
 import { processBattle } from "@/lib/processBattles";
 import { enrichBattleKills } from "@/lib/enrich";
 import { isInAnyEveningWindow } from "@/lib/timeWindow";
@@ -24,7 +25,10 @@ import type { AlbionApiBattle, ProcessedBattle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
-export const maxDuration = 60; // Vercel Hobby ceiling; a run budgets ~16-20s.
+// Vercel Hobby ceiling. The HTTP response returns right after the battle upsert
+// (a few seconds, well under the external scheduler's ~30s timeout); kill
+// enrichment then runs via `after()` for the rest of this budget.
+export const maxDuration = 60;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -85,54 +89,64 @@ export async function GET(request: Request) {
   // Advance the cursor so the next run only pages through newer battles.
   if (maxIdAfter > sinceId) await setIngestCursor(maxIdAfter);
 
-  // --- Kill enrichment ------------------------------------------------------
-  // Gather per-player kill detail (each event's Participants ∪ GroupMembers with
-  // guild, item power, main-hand type) for the battles stored above, then backfill
-  // any earlier ones still missing it. Done inline so it runs as close to battle
-  // time as possible (best /kills coverage), but bounded by a wall-clock deadline
-  // so we never overrun maxDuration; the remainder is retried next run via the
-  // unenriched-battle backfill.
-  let battlesEnriched = 0;
-  let playersUpserted = 0;
-  const outOfTime = () => Date.now() - startedAt > ENRICH_DEADLINE_MS;
+  // --- Kill enrichment (after the response) ---------------------------------
+  // Gathering per-player kill detail (each event's Participants ∪ GroupMembers
+  // with guild, item power, main-hand type) makes many slow Albion API calls and
+  // can run tens of seconds — past the external scheduler's ~30s request timeout.
+  // So we schedule it with `after()`: the response below is sent immediately, then
+  // this runs in the same invocation (bounded by maxDuration). It enriches the
+  // battles stored this run, then backfills earlier ones still missing detail,
+  // under a wall-clock deadline; whatever it can't reach is retried next run via
+  // the unenriched-battle backfill.
+  after(async () => {
+    let battlesEnriched = 0;
+    let playersUpserted = 0;
+    const outOfTime = () => Date.now() - startedAt > ENRICH_DEADLINE_MS;
 
-  const enrichOne = async (raw: AlbionApiBattle) => {
-    const players = await enrichBattleKills(raw);
-    playersUpserted += await upsertKillPlayers(players);
-    await markBattleEnriched(BigInt(raw.id));
-    battlesEnriched++;
-  };
+    const enrichOne = async (raw: AlbionApiBattle) => {
+      const players = await enrichBattleKills(raw);
+      playersUpserted += await upsertKillPlayers(players);
+      await markBattleEnriched(BigInt(raw.id));
+      battlesEnriched++;
+    };
 
-  // Fresh battles first — their players' last-10 kills/deaths are most likely to
-  // still hold this battle's events.
-  for (const raw of qualifyingRaw.values()) {
-    if (outOfTime()) break;
-    await enrichOne(raw);
-  }
-
-  // Backfill earlier stored battles that weren't enriched yet (those just
-  // enriched above are already excluded by markBattleEnriched).
-  if (!outOfTime()) {
-    const backfillIds = await getUnenrichedBattleIds(ENRICH_BACKFILL_LIMIT);
-    for (const id of backfillIds) {
-      if (outOfTime()) break;
-      const raw = await fetchBattleById(id);
-      if (!raw) {
-        // No longer served by the API — mark it so we stop retrying forever.
-        await markBattleEnriched(id);
-        continue;
+    try {
+      // Fresh battles first — their players' last-10 kills/deaths are most likely
+      // to still hold this battle's events.
+      for (const raw of qualifyingRaw.values()) {
+        if (outOfTime()) break;
+        await enrichOne(raw);
       }
-      await enrichOne(raw);
+
+      // Backfill earlier stored battles that weren't enriched yet (those just
+      // enriched above are already excluded by markBattleEnriched).
+      if (!outOfTime()) {
+        const backfillIds = await getUnenrichedBattleIds(ENRICH_BACKFILL_LIMIT);
+        for (const id of backfillIds) {
+          if (outOfTime()) break;
+          const raw = await fetchBattleById(id);
+          if (!raw) {
+            // No longer served by the API — mark it so we stop retrying forever.
+            await markBattleEnriched(id);
+            continue;
+          }
+          await enrichOne(raw);
+        }
+      }
+      console.log(
+        `[ingest] enriched ${battlesEnriched} battles, ${playersUpserted} player rows` +
+          (outOfTime() ? " (hit deadline; rest retried next run)" : "")
+      );
+    } catch (err) {
+      console.error("[ingest] enrichment failed:", err);
     }
-  }
+  });
 
   return Response.json({
     upserted,
     scanned,
     qualifying: rows.length,
-    battlesEnriched,
-    playersUpserted,
-    enrichTruncated: outOfTime(),
+    enrichmentScheduled: qualifyingRaw.size,
     maxIdBefore: sinceId.toString(),
     maxIdAfter: maxIdAfter.toString(),
   });

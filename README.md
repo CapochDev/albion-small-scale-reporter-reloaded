@@ -51,8 +51,12 @@ Create a job:
 - **Schedule**: every 30 minutes
 - **Header**: `Authorization: Bearer <CRON_SECRET>`
 
-Each run is small (~1–2s, a few pages) thanks to the `ingest_state` cursor, well
-within Vercel Hobby's 60s function limit and far under the 1M monthly invocations.
+The HTTP response returns right after the battle upsert (~1–2s, a few pages,
+thanks to the `ingest_state` cursor) — comfortably under cron-job.org's ~30s
+request timeout. Kill enrichment, which makes many slower Albion API calls, then
+runs via Next.js [`after()`](https://nextjs.org/docs/app/api-reference/functions/after)
+in the same invocation, bounded by `maxDuration` (60s, the Vercel Hobby ceiling).
+Whatever enrichment can't finish in that budget is retried on the next run.
 
 ## How the report is derived
 - **Daily** (`/`, `?day=today|yesterday`): battles whose `start_time` is in that
@@ -68,9 +72,10 @@ within Vercel Hobby's 60s function limit and far under the 1M monthly invocation
   (≈65% → ≈100% coverage in testing). For each event we record every player in its
   `Participants` ∪ `GroupMembers` (deduped per event, keeping each player's
   higher-item-power appearance) — their guild, average item power, and main-hand
-  weapon type — in the `kill_players` table. Enrichment runs inline in ingest under
-  a wall-clock budget; battles it can't reach are retried next run (`enriched_at`
-  cursor on `battles`).
+  weapon type — in the `kill_players` table. Enrichment runs after the ingest
+  response via `after()` (so the request stays under the scheduler's timeout),
+  bounded by a wall-clock budget; battles it can't reach are retried next run
+  (`enriched_at` cursor on `battles`).
 - **Weapons display**: each daily battle card joins in its players and, under every
   guild box, shows one weapon icon per player of that box's guild(s) — the player's
   highest-item-power weapon, rendered from
