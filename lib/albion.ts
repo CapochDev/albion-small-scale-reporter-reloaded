@@ -1,4 +1,4 @@
-import type { AlbionApiBattle } from "./types";
+import type { AlbionApiBattle, AlbionKillEvent } from "./types";
 
 // Read a positive integer from the environment, falling back to a default.
 function intEnv(name: string, fallback: number, min = 1): number {
@@ -27,6 +27,16 @@ export const MAX_OFFSET = intEnv("INGEST_MAX_OFFSET", 4000);
 // Delay between page requests (ms). 0 disables throttling.
 export const THROTTLE_MS = intEnv("INGEST_THROTTLE_MS", 200, 0);
 
+// --- Kill enrichment tuning ---
+// Delay between the many per-player kill/death requests (ms). 0 disables it.
+export const ENRICH_THROTTLE_MS = intEnv("ENRICH_THROTTLE_MS", 120, 0);
+// Wall-clock budget for the whole enrichment phase. Checked between battles so a
+// run stops starting new battles once it nears the function's maxDuration; any
+// left unenriched are retried on the next run (see route's backfill).
+export const ENRICH_DEADLINE_MS = intEnv("ENRICH_DEADLINE_MS", 40000);
+// Cap on already-stored-but-unenriched battles to backfill per run.
+export const ENRICH_BACKFILL_LIMIT = intEnv("ENRICH_BACKFILL_LIMIT", 5);
+
 export async function fetchBattlePage(offset: number): Promise<AlbionApiBattle[]> {
   const url = `${ALBION_API_BASE}?limit=${PAGE_LIMIT}&offset=${offset}&sort=recent&_=${Date.now()}`;
   const res = await fetch(url, { cache: "no-store" });
@@ -34,4 +44,33 @@ export async function fetchBattlePage(offset: number): Promise<AlbionApiBattle[]
     throw new Error(`Albion API responded ${res.status} at offset ${offset}`);
   }
   return (await res.json()) as AlbionApiBattle[];
+}
+
+// A single battle's full detail (includes the `players` map with ids). Used to
+// re-hydrate a stored battle during backfill, since we only keep the processed
+// shape in the DB. Returns null on any non-OK response so backfill can skip it.
+export async function fetchBattleById(
+  id: bigint
+): Promise<AlbionApiBattle | null> {
+  const url = `${ALBION_API_BASE}/${id.toString()}?_=${Date.now()}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return null;
+  return (await res.json()) as AlbionApiBattle;
+}
+
+// The Albion API base without the trailing `/battles` segment, for sibling
+// resources like /players/<id>/kills.
+const ALBION_GAMEINFO_BASE = ALBION_API_BASE.replace(/\/battles$/, "");
+
+// A player's most recent kills or deaths (the API caps both at 10, no paging).
+// `which` selects the endpoint; both return the same kill-event shape. Returns
+// [] on any non-OK response so one bad player can't abort a battle's enrichment.
+export async function fetchPlayerEvents(
+  playerId: string,
+  which: "kills" | "deaths"
+): Promise<AlbionKillEvent[]> {
+  const url = `${ALBION_GAMEINFO_BASE}/players/${playerId}/${which}?_=${Date.now()}`;
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) return [];
+  return (await res.json()) as AlbionKillEvent[];
 }

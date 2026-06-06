@@ -6,7 +6,8 @@ the old two-repo Express backend + Vite frontend.
 
 - **Frontend**: App Router Server Components read Neon Postgres directly (no internal API, no CORS).
 - **Ingest**: `GET /api/cron/ingest` — incremental, idempotent. Pages recent Albion
-  battles, keeps in-window 25–60 player fights, processes and upserts them.
+  battles, keeps in-window 25–60 player fights, processes and upserts them, then
+  enriches each with per-player kill detail (item power + main-hand weapon type).
 - **Scheduling**: an external scheduler (cron-job.org) hits the ingest route every
   30 min. Vercel's native cron is daily-only on the free plan, so it isn't used.
 - **DB**: Neon (serverless driver). Reports are queries over a single `battles` table.
@@ -17,10 +18,10 @@ recharts · `@neondatabase/serverless`.
 
 ## Project layout
 ```
-lib/            db, queries, types, time-window, Albion fetch, processBattles, report, display
+lib/            db, queries, types, time-window, Albion fetch, processBattles, enrich (per-kill), report, display
 app/            page.tsx (daily), weekly-ranking/page.tsx (weekly ranking), api/cron/ingest, api/battles/{day,week}
 components/     battle-card, battle-list, guild-card, date-picker, weekly-ladder, nav-links, site-header/footer, ui/*
-schema.sql      battles + ingest_state (cursor) tables
+schema.sql      battles (+ enriched_at) + kill_players (per-player detail) + ingest_state (cursor) tables
 ```
 
 ## Local setup
@@ -59,6 +60,23 @@ within Vercel Hobby's 60s function limit and far under the 1M monthly invocation
 - **Weekly Ranking** (`/weekly-ranking`): per-guild battle/victory tally over the last 14 days, ranked by victories.
 - **Processing** (`lib/processBattles.ts`): guild aggregation, ≥150k fame/death gate,
   alliance merging (`A+B`), dominant-side rejection (>25 players), winner = most kills.
+- **Kill enrichment** (`lib/enrich.ts`): the Albion API has no "all kills for battle
+  X" endpoint, so each stored battle's kill events are gathered per player —
+  `/players/<id>/kills` (killer side) **unioned with** `/players/<id>/deaths`
+  (victim side), filtered to the battle and de-duped by `EventId`. The `/deaths`
+  side recovers kills an active killer's last-10 `/kills` has already pushed out
+  (≈65% → ≈100% coverage in testing). For each event we record every player in its
+  `Participants` ∪ `GroupMembers` (deduped per event, keeping each player's
+  higher-item-power appearance) — their guild, average item power, and main-hand
+  weapon type — in the `kill_players` table. Enrichment runs inline in ingest under
+  a wall-clock budget; battles it can't reach are retried next run (`enriched_at`
+  cursor on `battles`).
+- **Weapons display**: each daily battle card joins in its players and, under every
+  guild box, shows one weapon icon per player of that box's guild(s) — the player's
+  highest-item-power weapon, rendered from
+  `https://render.albiononline.com/v1/item/<MainHand.Type>.png` (hover for name ·
+  IP). Players map to a box by matching their guild against the box's name(s)
+  (merged boxes are `A+B`, split on `+`).
 
 ## Credits
 
